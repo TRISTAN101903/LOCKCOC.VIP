@@ -14,7 +14,7 @@ const FILTERS = [
   { id: "soft", n: "Mờ ảo", css: "brightness(1.08) contrast(.92) saturate(1.1) blur(.5px)" },
 ];
 
-const cam = { stream: null, facing: "user", zoom: 1, starting: false, zoomTimer: null, filter: FILTERS[0], timer: 0, cd: 0, counting: false };
+const cam = { stream: null, facing: "user", zoom: 1, ratio: 1, starting: false, zoomTimer: null, filter: FILTERS[0], timer: 0, cd: 0, counting: false };
 const rec = { active: false, mr: null, chunks: [], start: 0, timer: null, raf: 0, audio: null, thumb: null, stopReq: false, handsFree: false, discard: false };
 const vid = $("#cam");
 const shutter = $("#shutter");
@@ -133,24 +133,47 @@ async function runCountdown(sec) {
 function cancelCountdown() { cam.cd++; cam.counting = false; $("#countdown").classList.add("hidden"); }
 
 // ---------------------------------------------------------------- vẽ khung vuông theo zoom + lọc màu
+/* ti le dang chon (1 neu o che do Photobooth / Dem / Lien tiep / Boomerang) */
+function camRatio() {
+  const pg = document.getElementById("page-camera");
+  if (!pg || pg.classList.contains("booth-on")) return 1;
+  const on = document.querySelector(".cam-modes .mode-pill.on:not(.tool)");
+  if (on && on.textContent.trim() !== "Ảnh") return 1;
+  return cam.ratio || 1;
+}
+/* kich thuoc canvas dich theo ti le, canh dai = long */
+function camDims(long) {
+  const r = camRatio();
+  return r >= 1 ? { w: long, h: Math.round(long / r) } : { w: Math.round(long * r), h: long };
+}
+/* vung cat tu khung video (giong object-fit: cover roi chia zoom) + vung vuong goc cho sticker/lop phu */
+function camGeom(W, H) {
+  const vw = vid.videoWidth || 1, vh = vid.videoHeight || 1, r = W / H;
+  let cw, ch;
+  if (vw / vh > r) { ch = vh; cw = vh * r; } else { cw = vw; ch = vw / r; }
+  cw /= cam.zoom; ch /= cam.zoom;
+  const side = Math.min(vw, vh) / cam.zoom, sq = side * (W / cw);
+  return { cw: cw, ch: ch, sx: (vw - cw) / 2, sy: (vh - ch) / 2, sq: sq, ox: (W - sq) / 2, oy: (H - sq) / 2 };
+}
+// ---------------------------------------------------------------- ve khung theo zoom + loc mau (ti le theo canvas dich)
 function drawSquare(ctx, size) {
   const vw = vid.videoWidth, vh = vid.videoHeight;
   if (!vw || !vh) return false;
-  const side = Math.min(vw, vh) / cam.zoom;
-  const sx = (vw - side) / 2, sy = (vh - side) / 2;
+  const W = ctx.canvas.width, H = ctx.canvas.height, g = camGeom(W, H);
   ctx.save();
   if (cam.filter.css !== "none") ctx.filter = cam.filter.css;
-  if (cam.facing === "user") { ctx.translate(size, 0); ctx.scale(-1, 1); } // giống hệt khung xem trước
-  ctx.drawImage(vid, sx, sy, side, side, 0, 0, size, size);
+  if (cam.facing === "user") { ctx.translate(W, 0); ctx.scale(-1, 1); } // giống hệt khung xem trước
+  ctx.drawImage(vid, g.sx, g.sy, g.cw, g.ch, 0, 0, W, H);
   ctx.restore();
   return true;
 }
 function grabPhoto() {
   return new Promise((resolve) => {
     const vw = vid.videoWidth, vh = vid.videoHeight;
-    const size = Math.min(1080, Math.floor(Math.min(vw, vh) / cam.zoom)) || 720;
-    const c = document.createElement("canvas");
-    c.width = c.height = size;
+    const rr = camRatio(), g0 = camGeom(1000, Math.round(1000 / rr));
+    const size = Math.min(rr === 1 ? 1080 : 1440, Math.floor(Math.max(g0.cw, g0.ch))) || 720;
+    const c = document.createElement("canvas"), D = camDims(size);
+    c.width = D.w; c.height = D.h;
     if (!drawSquare(c.getContext("2d"), size)) return resolve(null);
     c.toBlob((b) => {
       if (b) return resolve(b);
@@ -260,7 +283,7 @@ async function startRecording() {
   if (rec.stopReq || !rec.active) { cleanupRec(); return; } // đã thả tay trong lúc xin quyền mic
 
   const c = $("#work");
-  c.width = c.height = 720;
+  const D = camDims(720); c.width = D.w; c.height = D.h;
   const ctx = c.getContext("2d");
   const out = c.captureStream(30);
   if (rec.audio) rec.audio.getAudioTracks().forEach((t) => out.addTrack(t));

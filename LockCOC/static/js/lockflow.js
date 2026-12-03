@@ -83,7 +83,7 @@
         clearInterval(tk); stage.classList.add("hidden"); steps.classList.add("hidden");
         title.textContent = "Chưa cấp được mã"; sub.textContent = e.message || "Lỗi";
         var b = el("button", { class: "lk-copy", type: "button" }, "Đăng nhập lại");
-        b.addEventListener("click", function () { ov.remove(); resolve(); }); card.appendChild(b);
+        b.addEventListener("click", function () { api("/api/lock-code/ack", { method: "POST", json: {} }).catch(function () { /* bỏ qua */ }).then(function () { ov.remove(); resolve(); }); }); card.appendChild(b);
       });
     });
   };

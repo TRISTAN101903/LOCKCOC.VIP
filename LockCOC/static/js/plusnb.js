@@ -30,6 +30,8 @@
     return all;
   }
 
+  window.lcLoadAll = loadAll;
+
   /* ---------- Sổ lưu niệm ---------- */
   function polaroid(m, slot, idx, pageSeed) {
     var r = rnd(hash(m.id) ^ pageSeed), jx = (r() - .5) * 4, jy = (r() - .5) * 4, jr = (r() - .5) * 5;
@@ -168,7 +170,7 @@
       el("div", { class: "plus-body pl-body" },
         hero,
         group("Kỷ niệm", [
-          row("calendar", "Lịch kỷ niệm", "Mỗi ngày một ảnh", "", openCalendar), memRow,
+          row("calendar", "Lịch kỷ niệm", "Mỗi ngày một ảnh", "", openCalendar), row("layers", "Rollcall tuần", "Gom ảnh 7 ngày thành một tấm để đăng", "", function () { if (window.lcRollcall) window.lcRollcall.open(); }), memRow,
           row("star", "Wrapped", "Tổng kết tháng và năm", "", go("/memories#wrap")),
           row("video", "Phim kỷ niệm", "Ghép ảnh thành clip có nhạc", "", go("/memories#film")),
           row("layers", "Lưới ảnh", "Nhiều ảnh trong một khung vuông", "", go("/memories#collage")),

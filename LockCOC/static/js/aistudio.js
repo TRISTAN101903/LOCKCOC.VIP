@@ -142,10 +142,10 @@
     var r = _oe.apply(this, arguments);
     try {
       if (init && init.kind === "video") return r;
-      var ovs = document.querySelectorAll(".ov-body .studio-btn"), sb = ovs[ovs.length - 1]; if (!sb || sb.parentNode.querySelector(".ai-btn")) return r;
+      var ovs = document.querySelectorAll(".ov-body .studio-btn:not(.ai-btn):not(.vv-btn)"), sb = ovs[ovs.length - 1]; if (!sb || sb.parentNode.querySelector(".ai-btn")) return r;
       var cap = null, _os = openStudio; openStudio = function (e) { cap = e; }; try { sb.click(); } finally { openStudio = _os; }
       if (!cap) return r;
-      var ab = el("button", { class: "studio-btn glass ai-btn", onclick: function () { openAI(cap); } }, "✨ ", "LockCOC AI · làm nét · ghép ảnh");
+      var ab = el("button", { class: "studio-btn glass ai-btn", onclick: function () { openAI(cap); } }, "LockCOC AI · làm nét · ghép ảnh");
       sb.parentNode.insertBefore(ab, sb.nextSibling);
     } catch (e) { /* bỏ qua */ }
     return r;

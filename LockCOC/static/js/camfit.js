@@ -17,7 +17,8 @@
     }
     var vs = getComputedStyle(vf), avail = bottom - top - below - 10 - (parseFloat(vs.marginTop) > 0 && vs.marginTop !== "auto" ? 0 : 0);
     var maxW = Math.min(pg.clientWidth - 28, 560, window.innerHeight * 0.62);
-    var w = Math.max(170, Math.min(maxW, Math.floor(avail)));
+    var rv = parseFloat(vf.dataset.rv) || 1;
+    var w = Math.max(170, Math.min(maxW, Math.floor(avail * rv)));
     pg.style.setProperty("--vfw", w + "px");
   }
   function later() { if (!timer) timer = setTimeout(fit, 60); }
@@ -33,13 +34,7 @@
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#btn-filters,#btn-timer,.mode-btn,[data-mode],#booth-modes")) setTimeout(later, 80); });
   setTimeout(later, 300); setTimeout(later, 1500);
 
-  /* lưới 3x3 */
-  var grid = document.createElement("div"); grid.className = "vf-grid"; grid.setAttribute("aria-hidden", "true"); vf.appendChild(grid);
-  var on = false; try { on = localStorage.getItem("lc_grid") === "1"; } catch (e) { on = false; }
-  function setGrid(v) { on = v; grid.classList.toggle("on", v); if (gb) gb.classList.toggle("on", v); try { localStorage.setItem("lc_grid", v ? "1" : "0"); } catch (e) { /* bỏ qua */ } }
-  var gb = null;
-  if (zb) { gb = document.createElement("button"); gb.type = "button"; gb.className = "chip grid-chip"; gb.textContent = "Lưới"; gb.setAttribute("aria-label", "Bật tắt lưới 3x3"); gb.addEventListener("click", function () { setGrid(!on); }); zb.appendChild(gb); }
-  setGrid(on);
+  window.lcFit = later;
 
   /* rung nhẹ khi bấm chụp (nếu máy hỗ trợ) */
   var sh = document.getElementById("shutter");

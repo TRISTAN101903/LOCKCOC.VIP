@@ -28,7 +28,7 @@
     try {
       var bodies = document.querySelectorAll(".viewer-body"), body = bodies[bodies.length - 1];
       if (body && m && (m.image || m.video) && !body.querySelector(".sv-btn")) {
-        var b = el("button", { class: "btn block sv-btn", style: { marginTop: "14px" }, onclick: function (ev) { save(m, ev.currentTarget); } }, "⬇️ ", el("span", { class: "btn-label" }, m.video ? "Lưu video về máy" : "Lưu ảnh về máy"));
+        var b = el("button", { class: "btn block sv-btn", style: { marginTop: "14px" }, onclick: function (ev) { save(m, ev.currentTarget); } }, el("span", { class: "btn-label" }, m.video ? "Lưu video về máy" : "Lưu ảnh về máy"));
         var post = body.querySelector(".post"); if (post && post.nextSibling) body.insertBefore(b, post.nextSibling); else body.appendChild(b);
       }
     } catch (e) { /* bo qua */ }

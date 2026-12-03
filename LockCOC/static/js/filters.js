@@ -98,8 +98,9 @@
   /* hiệu ứng toàn khung: Slimed */
   var slimeSeed = []; for (var si = 0; si < 14; si++) slimeSeed.push([Math.random(), Math.random(), Math.random()]);
   function ease(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }
-  function slime(c, S, e) {
-    c.fillStyle = "rgba(120,190,40," + (0.14 * ease(e / 1.5)) + ")"; c.fillRect(0, 0, S, S);
+  function slime(c, S, e, HH) {
+    HH = HH || S;
+    c.fillStyle = "rgba(120,190,40," + (0.14 * ease(e / 1.5)) + ")"; c.fillRect(0, 0, S, HH);
     var g = grad(c, 0, 0, S, 0, "#a6dc3c", "#6fae1e"); c.fillStyle = g; c.strokeStyle = g;
     c.fillRect(0, 0, S, S * 0.05 * ease(e / 0.8));
     slimeSeed.forEach(function (s, i) {
@@ -108,10 +109,10 @@
       c.fillStyle = "rgba(255,255,255,.35)"; c.fillRect(x - w * 0.3, S * 0.01, w * 0.14, Math.max(0, len - w)); c.fillStyle = g;
       c.beginPath(); c.ellipse(x - w * 0.12, len + w * 0.1, w * 0.12, w * 0.18, 0, 0, TAU); c.fillStyle = "rgba(255,255,255,.5)"; c.fill(); c.fillStyle = g;
     });
-    var ph = S * 0.2 * ease((e - 0.6) / 2.4); c.beginPath(); c.moveTo(0, S);
-    for (var x = 0; x <= S; x += S / 24) c.lineTo(x, S - ph - Math.sin(x / S * 9 + e * 1.4) * S * 0.014 * ease(e / 2));
-    c.lineTo(S, S); c.closePath(); c.fill();
-    c.fillStyle = "rgba(255,255,255,.18)"; c.beginPath(); c.ellipse(S * 0.3, S - ph * 0.7, S * 0.12, S * 0.012, 0, 0, TAU); c.fill();
+    var ph = S * 0.2 * ease((e - 0.6) / 2.4); c.beginPath(); c.moveTo(0, HH);
+    for (var x = 0; x <= S; x += S / 24) c.lineTo(x, HH - ph - Math.sin(x / S * 9 + e * 1.4) * S * 0.014 * ease(e / 2));
+    c.lineTo(S, HH); c.closePath(); c.fill();
+    c.fillStyle = "rgba(255,255,255,.18)"; c.beginPath(); c.ellipse(S * 0.3, HH - ph * 0.7, S * 0.12, S * 0.012, 0, 0, TAU); c.fill();
   }
 
   var LIST = [
@@ -184,10 +185,11 @@
   function drawFx(ctx, S) {
     if (!fx.id) return;
     var it = BY[fx.id], t = (performance.now() - fx.t0) / 1000;
+    var G = (typeof camGeom === "function" && vid.videoWidth) ? camGeom(ctx.canvas.width, ctx.canvas.height) : { ox: 0, oy: 0, sq: S };
     ctx.save();
-    if (it.screen) { slime(ctx, S, t); ctx.restore(); return; }
-    var F0 = fx.face, a = fx.adj, w = F0.w * a.s * S, h = F0.h * a.s * S;
-    ctx.translate((F0.x + a.dx) * S, (F0.y + a.dy) * S); ctx.rotate(F0.roll || 0);
+    if (it.screen) { slime(ctx, ctx.canvas.width, t, ctx.canvas.height); ctx.restore(); return; }
+    var F0 = fx.face, a = fx.adj, w = F0.w * a.s * G.sq, h = F0.h * a.s * G.sq;
+    ctx.translate(G.ox + (F0.x + a.dx) * G.sq, G.oy + (F0.y + a.dy) * G.sq); ctx.rotate(F0.roll || 0);
     var F = { w: w, h: h, top: -h / 2, eyeY: -h * 0.12, mouthY: h * 0.27, chin: h / 2 };
     it.draw(ctx, F, t); ctx.restore();
   }
@@ -200,7 +202,7 @@
     raf = 0; if (!fx.id) { cx2.clearRect(0, 0, 540, 540); return; }
     if (S.page === "camera" && !document.hidden) {
       if (ts - fx.last > 90) { fx.last = ts; detect(); }
-      cx2.clearRect(0, 0, 540, 540); drawFx(cx2, 540);
+      cx2.clearRect(0, 0, cv.width, cv.height); drawFx(cx2, cv.width);
     }
     raf = requestAnimationFrame(loop);
   }
@@ -212,7 +214,7 @@
     if (ptr.size === 2) { var p = Array.from(ptr.values()); start.d = Math.hypot(p[0].clientX - p[1].clientX, p[0].clientY - p[1].clientY); } });
   cv.addEventListener("pointermove", function (e) { if (!ptr.has(e.pointerId) || !start) return; e.stopPropagation(); ptr.set(e.pointerId, e); var r = cv.getBoundingClientRect();
     if (ptr.size >= 2 && start.d) { var p = Array.from(ptr.values()); fx.adj.s = Math.max(0.5, Math.min(2.2, start.s * Math.hypot(p[0].clientX - p[1].clientX, p[0].clientY - p[1].clientY) / start.d)); }
-    else { fx.adj.dx = start.dx + (e.clientX - start.x) / r.width; fx.adj.dy = start.dy + (e.clientY - start.y) / r.height; } });
+    else { var kq = (typeof camGeom === "function" && vid.videoWidth) ? camGeom(cv.width, cv.height).sq / cv.width : 1; fx.adj.dx = start.dx + (e.clientX - start.x) / (r.width * kq); fx.adj.dy = start.dy + (e.clientY - start.y) / (r.height * kq); } });
   function up(e) { ptr.delete(e.pointerId); if (ptr.size < 2 && start) { start.d = 0; if (ptr.size === 1) { var p = Array.from(ptr.values())[0]; start.dx = fx.adj.dx; start.dy = fx.adj.dy; start.x = p.clientX; start.y = p.clientY; } } if (!ptr.size) start = null; }
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
 

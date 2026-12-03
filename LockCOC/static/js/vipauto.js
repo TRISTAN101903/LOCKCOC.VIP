@@ -13,7 +13,7 @@
     try {
       var isVid = !!init && init.kind === "video";
       window.lcVipVideo = isVid && get(KV);
-      var sbs = document.querySelectorAll(".ov-body .studio-btn"), sb = sbs[sbs.length - 1], cap = null;
+      var sbs = document.querySelectorAll(".ov-body .studio-btn:not(.ai-btn):not(.vv-btn)"), sb = sbs[sbs.length - 1], cap = null;
       if (sb) { var _os = openStudio; openStudio = function (e) { cap = e; }; try { sb.click(); } finally { openStudio = _os; } }
       if (isVid) {
         if (sb && !sb.parentNode.querySelector(".vv-btn")) {

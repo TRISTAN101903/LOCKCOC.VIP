@@ -39,16 +39,17 @@
   })();
   function drawOv(ctx, S, ov, prev) {
     if (!ov) return;
+    var CW = ctx.canvas.width, CH = ctx.canvas.height, LM = Math.max(CW, CH);
     var K = prev ? 0.55 : 1, M = function (m) { return prev ? "source-over" : m; };
     ctx.save();
-    if (ov.fade) { ctx.globalCompositeOperation = M("lighten"); ctx.fillStyle = "rgba(255,245,235," + (ov.fade * (prev ? 0.8 : 0.9)) + ")"; ctx.fillRect(0, 0, S, S); ctx.globalCompositeOperation = "source-over"; }
-    if (ov.tint) { ctx.globalCompositeOperation = M(ov.tint[2]); ctx.globalAlpha = Math.min(1, ov.tint[1] * 3.2 * K * (prev ? 0.6 : 1)); ctx.fillStyle = ov.tint[0]; ctx.fillRect(0, 0, S, S); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
-    if (ov.grad) { var g = ctx.createLinearGradient(0, S, S, 0); g.addColorStop(0, ov.grad[0]); g.addColorStop(1, ov.grad[1]); ctx.globalCompositeOperation = M(ov.grad[3]); ctx.globalAlpha = Math.min(1, ov.grad[2] * 2.4 * K * (prev ? 0.6 : 1)); ctx.fillStyle = g; ctx.fillRect(0, 0, S, S); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
-    if (ov.leak) { var L = ov.leak, lx = L[2] * S, ly = L[3] * S, g2 = ctx.createRadialGradient(lx, ly, 0, lx, ly, S * (0.55 + L[1] * 0.3)); g2.addColorStop(0, L[0]); g2.addColorStop(1, "rgba(0,0,0,0)"); ctx.globalCompositeOperation = M("screen"); ctx.globalAlpha = Math.min(0.85, L[1]) * (prev ? 0.6 : 1); ctx.fillStyle = g2; ctx.fillRect(0, 0, S, S); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
-    if (ov.flash) { var g3 = ctx.createRadialGradient(S * 0.5, S * 0.42, 0, S * 0.5, S * 0.42, S * 0.7); g3.addColorStop(0, "rgba(255,255,255,.28)"); g3.addColorStop(1, "rgba(255,255,255,0)"); ctx.fillStyle = g3; ctx.fillRect(0, 0, S, S); }
-    if (ov.vig) { var g4 = ctx.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S * 0.78); g4.addColorStop(0, "rgba(0,0,0,0)"); g4.addColorStop(1, "rgba(0,0,0," + ov.vig * 1.3 + ")"); ctx.fillStyle = g4; ctx.fillRect(0, 0, S, S); }
-    if (ov.grain) { ctx.globalCompositeOperation = M("overlay"); ctx.globalAlpha = Math.min(1, ov.grain * (prev ? 3 : 5)); var p = ctx.createPattern(prev ? noise2 : noise, "repeat"); ctx.save(); ctx.translate((Math.random() * 100) | 0, (Math.random() * 100) | 0); ctx.fillStyle = p; ctx.fillRect(-100, -100, S + 200, S + 200); ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
-    if (ov.date) { var d = new Date(), t = "'" + String(d.getFullYear()).slice(2) + " " + (d.getMonth() + 1) + " " + d.getDate(); ctx.font = "700 " + Math.round(S * 0.052) + "px 'Courier New',monospace"; ctx.textAlign = "right"; ctx.fillStyle = "#ff9a2e"; ctx.shadowColor = "rgba(255,120,0,.7)"; ctx.shadowBlur = S * 0.012; ctx.fillText(t, S * 0.94, S * 0.95); }
+    if (ov.fade) { ctx.globalCompositeOperation = M("lighten"); ctx.fillStyle = "rgba(255,245,235," + (ov.fade * (prev ? 0.8 : 0.9)) + ")"; ctx.fillRect(0, 0, CW, CH); ctx.globalCompositeOperation = "source-over"; }
+    if (ov.tint) { ctx.globalCompositeOperation = M(ov.tint[2]); ctx.globalAlpha = Math.min(1, ov.tint[1] * 3.2 * K * (prev ? 0.6 : 1)); ctx.fillStyle = ov.tint[0]; ctx.fillRect(0, 0, CW, CH); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+    if (ov.grad) { var g = ctx.createLinearGradient(0, CH, CW, 0); g.addColorStop(0, ov.grad[0]); g.addColorStop(1, ov.grad[1]); ctx.globalCompositeOperation = M(ov.grad[3]); ctx.globalAlpha = Math.min(1, ov.grad[2] * 2.4 * K * (prev ? 0.6 : 1)); ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+    if (ov.leak) { var L = ov.leak, lx = L[2] * CW, ly = L[3] * CH, g2 = ctx.createRadialGradient(lx, ly, 0, lx, ly, S * (0.55 + L[1] * 0.3)); g2.addColorStop(0, L[0]); g2.addColorStop(1, "rgba(0,0,0,0)"); ctx.globalCompositeOperation = M("screen"); ctx.globalAlpha = Math.min(0.85, L[1]) * (prev ? 0.6 : 1); ctx.fillStyle = g2; ctx.fillRect(0, 0, CW, CH); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+    if (ov.flash) { var g3 = ctx.createRadialGradient(CW * 0.5, CH * 0.42, 0, CW * 0.5, CH * 0.42, LM * 0.7); g3.addColorStop(0, "rgba(255,255,255,.28)"); g3.addColorStop(1, "rgba(255,255,255,0)"); ctx.fillStyle = g3; ctx.fillRect(0, 0, CW, CH); }
+    if (ov.vig) { var g4 = ctx.createRadialGradient(CW / 2, CH / 2, LM * 0.3, CW / 2, CH / 2, LM * 0.78); g4.addColorStop(0, "rgba(0,0,0,0)"); g4.addColorStop(1, "rgba(0,0,0," + ov.vig * 1.3 + ")"); ctx.fillStyle = g4; ctx.fillRect(0, 0, CW, CH); }
+    if (ov.grain) { ctx.globalCompositeOperation = M("overlay"); ctx.globalAlpha = Math.min(1, ov.grain * (prev ? 3 : 5)); var p = ctx.createPattern(prev ? noise2 : noise, "repeat"); ctx.save(); ctx.translate((Math.random() * 100) | 0, (Math.random() * 100) | 0); ctx.fillStyle = p; ctx.fillRect(-100, -100, CW + 200, CH + 200); ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+    if (ov.date) { var d = new Date(), t = "'" + String(d.getFullYear()).slice(2) + " " + (d.getMonth() + 1) + " " + d.getDate(); ctx.font = "700 " + Math.round(S * 0.052) + "px 'Courier New',monospace"; ctx.textAlign = "right"; ctx.fillStyle = "#ff9a2e"; ctx.shadowColor = "rgba(255,120,0,.7)"; ctx.shadowBlur = S * 0.012; ctx.fillText(t, CW * 0.94, CH * 0.95); }
     ctx.restore();
   }
   /* in vào ảnh/video xuất ra: chạy trong drawSquare, nằm dưới các sticker của Filter Locket */
@@ -59,9 +60,9 @@
   var cv = document.createElement("canvas"); cv.className = "look-canvas"; cv.width = cv.height = 540; vfEl.appendChild(cv);
   var cx = cv.getContext("2d"), tm = 0;
   function paintLook() {
-    clearInterval(tm); cx.clearRect(0, 0, 540, 540);
+    clearInterval(tm); cx.clearRect(0, 0, cv.width, cv.height);
     var ov = cam.filter && cam.filter.ov; if (!ov) return;
-    drawOv(cx, 540, ov, true); if (ov.grain) tm = setInterval(function () { if (document.hidden) return; cx.clearRect(0, 0, 540, 540); drawOv(cx, 540, ov, true); }, 140);
+    drawOv(cx, 540, ov, true); if (ov.grain) tm = setInterval(function () { if (document.hidden) return; cx.clearRect(0, 0, cv.width, cv.height); drawOv(cx, 540, ov, true); }, 140);
   }
   var _af = applyFilter; applyFilter = function () { _af(); paintLook(); };
 

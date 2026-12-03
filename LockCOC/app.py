@@ -625,11 +625,13 @@ def status():
         new_active = accounts[0]["key"] if accounts else None
         if session.get("active") != new_active:
             session["active"] = new_active
+    _iss = session.get("issue")
+    pending = isinstance(_iss, dict) and time.time() < float(_iss.get("until", 0))
     if accounts and not is_unlocked():
-        return jr({"lib": lib() is not None, "locked": True, "accounts": [], "active": None})
+        return jr({"lib": lib() is not None, "locked": True, "accounts": [], "active": None, "issue_pending": pending})
     if session.get("active") in valid:
         _touch_account(session["active"])
-    return jr({"lib": lib() is not None, "locked": False, "accounts": accounts, "active": session.get("active"), "expired": expired})
+    return jr({"lib": lib() is not None, "locked": False, "accounts": accounts, "active": session.get("active"), "expired": expired, "issue_pending": pending})
 
 
 @app.post("/api/unlock")
