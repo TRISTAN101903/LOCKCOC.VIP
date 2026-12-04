@@ -1187,6 +1187,54 @@ def _music_overlay(mm: dict, minimal: bool = False) -> dict:
 _last_music: dict = {}
 
 
+# ---------- patch73: ảnh luôn là JPEG thật + tự thử lại khi Locket trả 403 ----------
+def _to_real_jpeg(path: str, tmpdir: str, max_side: int = 2048, quality: int = 92) -> str:
+    """Đọc ảnh bằng Pillow, xoay đúng chiều, bỏ EXIF, lưu lại JPEG chuẩn. Lỗi -> ApiError rõ ràng."""
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        return path
+    try:
+        with Image.open(path) as im:
+            im = ImageOps.exif_transpose(im)
+            if im.mode in ("RGBA", "LA", "P"):
+                im = im.convert("RGBA")
+                bg = Image.new("RGB", im.size, (255, 255, 255))
+                bg.paste(im, mask=im.split()[-1])
+                im = bg
+            else:
+                im = im.convert("RGB")
+            im.thumbnail((max_side, max_side))
+            out = str(Path(tmpdir) / f"{uuid.uuid4().hex}.jpg")
+            im.save(out, "JPEG", quality=quality, optimize=True)
+            return out
+    except Exception:  # noqa: BLE001
+        raise ApiError("Không đọc được ảnh này (có thể là HEIC/định dạng lạ). Hãy chụp lại hoặc chọn ảnh JPG/PNG.")
+
+
+def _post_with_retry(e, meta: dict, image: str, video):
+    L = lib()
+    try:
+        with e.lock:
+            return e.client.moments.post(**post_kwargs(meta, image, video))
+    except Exception as ex:  # noqa: BLE001
+        if L and isinstance(ex, getattr(getattr(L, "exc", None), "AuthenticationError", ())):
+            raise
+        msg = str(ex)
+        if "403" not in msg and "ermission denied" not in msg:
+            raise
+        app.logger.warning("Locket 403, thử lại với ảnh JPEG nén lại: %s", msg[:200])
+        with tempfile.TemporaryDirectory() as t2:
+            img2 = _to_real_jpeg(image, t2, 1440, 86)
+            try:
+                with e.lock:
+                    return e.client.moments.post(**post_kwargs(meta, img2, video))
+            except Exception as ex2:  # noqa: BLE001
+                if "403" in str(ex2) or "ermission denied" in str(ex2):
+                    raise ApiError("Locket từ chối tải ảnh (403). Hãy đăng xuất rồi đăng nhập lại tài khoản Locket trong app, sau đó đăng lại.", 502)
+                raise
+
+
 def perform_post(e: Entry, meta: dict, image: str, video: str | None) -> str:
     L = lib()
     mm = meta.get("music")
@@ -1221,8 +1269,7 @@ def perform_post(e: Entry, meta: dict, image: str, video: str | None) -> str:
         if last is not None:
             raise ApiError("Locket không nhận thẻ nhạc này: %s. Thử tắt “Thẻ nhạc Locket” trong Studio." % str(last)[:160], 502)
     else:
-        with e.lock:
-            result = e.client.moments.post(**post_kwargs(meta, image, video))
+        result = _post_with_retry(e, meta, image, video)
     post_id = uuid.uuid4().hex
     thumb_name = f"{post_id}{Path(image).suffix.lower()}"
     try:
@@ -1267,6 +1314,7 @@ def post_moment():
         image = save_upload(request.files.get("image"), IMAGE_EXT, tmp, "ảnh")
         if not image:
             raise ApiError("Cần có ảnh (hoặc khung hình đại diện nếu đăng video)")
+        image = _to_real_jpeg(image, tmp)
         video = save_upload(request.files.get("video"), VIDEO_EXT, tmp, "video")
         music_file = save_upload(request.files.get("music"), AUDIO_EXT, tmp, "nhac")
         music_url = request.form.get("music_url", "").strip()
