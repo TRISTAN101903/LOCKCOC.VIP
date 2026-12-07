@@ -137,7 +137,7 @@
     var seq = fr.concat(fr.slice(1, -1).reverse()), loop = seq.concat(seq);
     var cv = document.createElement("canvas"); cv.width = cv.height = size; var cx = cv.getContext("2d");
     cx.drawImage(fr[0], 0, 0);
-    var mime = pickMime(), mr = new MediaRecorder(cv.captureStream(24), mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : undefined), chunks = [];
+    var mime = pickMime(), mr = new MediaRecorder(cv.captureStream(24), mime ? { mimeType: mime, videoBitsPerSecond: 1600000 } : undefined), chunks = [];
     mr.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     var done = new Promise(function (r) { mr.onstop = r; }); mr.start();
     progress("Đang ghép Boomerang…");

@@ -288,7 +288,7 @@ async function startRecording() {
   const out = c.captureStream(30);
   if (rec.audio) rec.audio.getAudioTracks().forEach((t) => out.addTrack(t));
   const mime = pickMime();
-  try { rec.mr = new MediaRecorder(out, mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : undefined); }
+  try { rec.mr = new MediaRecorder(out, mime ? { mimeType: mime, videoBitsPerSecond: 1600000 } : undefined); }
   catch { cleanupRec(); return toast("Không khởi động được quay video.", "error"); }
   rec.mr.ondataavailable = (e) => { if (e.data && e.data.size) rec.chunks.push(e.data); };
   rec.mr.onstop = onRecStopped;

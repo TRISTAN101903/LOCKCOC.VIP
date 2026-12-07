@@ -1092,7 +1092,7 @@ def to_mp4(src: str, tmpdir: str) -> str:
             pass
     cmd = [
         exe, "-y", "-i", src, "-t", str(MAX_VIDEO_SECONDS),
-        "-vf", "scale='min(960,iw)':'min(960,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+        "-vf", "scale='min(720,iw)':'min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
         "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-pix_fmt", "yuv420p", "-r", "30", "-threads", "0",
         "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", dst,
     ]
@@ -1290,6 +1290,70 @@ def perform_post(e: Entry, meta: dict, image: str, video: str | None) -> str:
     return post_id
 
 
+# ---------- patch74: đăng video chạy nền (không bị cắt kết nối khi server xử lý lâu) ----------
+JOB_DIR = Path(tempfile.gettempdir()) / "lcjobs"
+JOB_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _job_set(jid: str, data: dict) -> None:
+    p = JOB_DIR / f"{jid}.json"
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def _job_err_text(ex: Exception) -> str:
+    if isinstance(ex, ApiError):
+        return ex.message
+    L = lib()
+    exc = L.exc if L else None
+    if exc is not None:
+        if isinstance(ex, exc.AuthenticationError):
+            return "Xác thực thất bại hoặc phiên đã hết hạn. Hãy đăng nhập lại."
+        if isinstance(ex, exc.StorageUploadError):
+            return f"Lỗi tải lên máy chủ lưu trữ: {ex}"
+        if isinstance(ex, exc.LocketAPIError):
+            return f"Locket API trả lỗi {getattr(ex, 'status_code', '?')}: {getattr(ex, 'message', ex)}"
+    return (str(ex) or "Lỗi máy chủ nội bộ.")[:300]
+
+
+def _run_post_job(jid, e, meta, tmp, image, video, music_file, card, music_url, music_start, vip):
+    try:
+        if music_file or music_url:
+            if not music_file:
+                music_file = download_preview(music_url, tmp)
+            video = mix_music(image, video, music_file, music_start, tmp, card if video else None)
+        elif video:
+            video = to_mp4(video, tmp)
+        if video and vip:
+            video = vip_video(video, tmp)
+        _job_set(jid, {"state": "sending", "key": e.key, "t": time.time()})
+        post_id = perform_post(e, meta, image, video)
+        _job_set(jid, {"state": "done", "key": e.key, "id": post_id, "t": time.time()})
+    except Exception as ex:  # noqa: BLE001
+        app.logger.error("Job đăng lỗi: %s", traceback.format_exc())
+        _job_set(jid, {"state": "error", "key": e.key, "error": _job_err_text(ex), "t": time.time()})
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@app.get("/api/post/job/<jid>")
+@api
+def post_job(jid):
+    e = get_entry()
+    if not re.fullmatch(r"[0-9a-f]{32}", jid):
+        raise ApiError("Mã tác vụ không hợp lệ")
+    p = JOB_DIR / f"{jid}.json"
+    if not p.exists():
+        raise ApiError("Không thấy tác vụ đăng (server có thể vừa khởi động lại). Hãy kiểm tra bảng tin rồi đăng lại nếu chưa thấy.", 404)
+    d = json.loads(p.read_text(encoding="utf-8"))
+    if d.get("key") != e.key:
+        raise ApiError("Không thấy tác vụ đăng", 404)
+    if d.get("state") in ("processing", "sending") and time.time() - d.get("t", 0) > 900:
+        d = {"state": "error", "error": "Xử lý quá lâu, hãy thử clip ngắn hơn."}
+    return jr(d)
+
+
 @app.post("/api/post")
 @api
 def post_moment():
@@ -1309,6 +1373,26 @@ def post_moment():
             raise ApiError("Thời gian hẹn phải ở tương lai (ít nhất 30 giây).")
         if run_at > now + 30 * 86400:
             raise ApiError("Chỉ hẹn giờ được tối đa 30 ngày.")
+
+    if not run_at and (request.files.get("video") or request.files.get("music") or request.form.get("music_url", "").strip()):
+        jtmp = tempfile.mkdtemp(prefix="lcjob_")
+        try:
+            jimg = save_upload(request.files.get("image"), IMAGE_EXT, jtmp, "ảnh")
+            if not jimg:
+                raise ApiError("Cần có ảnh (hoặc khung hình đại diện nếu đăng video)")
+            jimg = _to_real_jpeg(jimg, jtmp)
+            jvid = save_upload(request.files.get("video"), VIDEO_EXT, jtmp, "video")
+            jmus = save_upload(request.files.get("music"), AUDIO_EXT, jtmp, "nhac")
+            jcard = save_upload(request.files.get("music_card"), {".png"}, jtmp, "the nhac")
+        except Exception:
+            shutil.rmtree(jtmp, ignore_errors=True)
+            raise
+        jid = uuid.uuid4().hex
+        _job_set(jid, {"state": "processing", "key": e.key, "t": time.time()})
+        threading.Thread(target=_run_post_job, daemon=True, args=(
+            jid, e, meta, jtmp, jimg, jvid, jmus, jcard, request.form.get("music_url", "").strip(),
+            request.form.get("music_start", "0"), request.form.get("vip_frame") == "1")).start()
+        return jr({"ok": True, "job": jid})
 
     with tempfile.TemporaryDirectory() as tmp:
         image = save_upload(request.files.get("image"), IMAGE_EXT, tmp, "ảnh")
