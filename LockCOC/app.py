@@ -762,8 +762,9 @@ def login():
     need_issue = True
     try:
         meta = _code_meta(prof["uid"])
-        fresh = bool(meta and meta["acked"] and time.time() - float(meta["created"] or 0) <= CODE_TTL)
-        _account_code(prof["uid"], rotate=True)
+        reset_code = bool(data.get("reset_code"))
+        fresh = bool(meta and meta["acked"] and time.time() - float(meta["created"] or 0) <= CODE_TTL) and not reset_code
+        _account_code(prof["uid"], rotate=True, force=reset_code)
         need_issue = not fresh
     except Exception:  # noqa: BLE001
         pass
@@ -804,7 +805,7 @@ def _ak_init() -> None:
     _ak_ready = True
 
 
-def _account_code(uid, rotate: bool = False) -> str | None:
+def _account_code(uid, rotate: bool = False, force: bool = False) -> str | None:
     """Ma TRIS-XXXX-XXXX-XXXX, moi tai khoan mot ma, hieu luc 7 ngay.
     Het han: tra None, chi doi ma moi khi rotate=True (luc dang nhap)."""
     if not uid or not isinstance(uid, str):
@@ -812,7 +813,7 @@ def _account_code(uid, rotate: bool = False) -> str | None:
     _ak_init()
     row = q("SELECT code,created,rot FROM account_codes WHERE uid=?", (uid,), one=True)
     now = time.time()
-    if row and now - float(row["created"] or 0) <= CODE_TTL:
+    if row and not force and now - float(row["created"] or 0) <= CODE_TTL:
         return row["code"]
     if row and not rotate:
         return None
